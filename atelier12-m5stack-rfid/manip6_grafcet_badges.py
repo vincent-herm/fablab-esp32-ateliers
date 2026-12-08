@@ -53,7 +53,6 @@ RATES_MAX = 2          # badge considéré retiré après 2 lectures ratées de 
 ecran = ili9342.Ecran()
 rfid = MFRC522_I2C(I2C(0, scl=Pin(22), sda=Pin(21), freq=400_000))
 bouton_c = Pin(37, Pin.IN)
-haut_parleur = Pin(25, Pin.OUT, value=0)   # muet : un bip fait chuter la tension sur USB (brownout)
 
 # =============================================================================
 # GRAFCET

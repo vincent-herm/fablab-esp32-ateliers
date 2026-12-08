@@ -63,6 +63,9 @@ class Ecran:
         self.dc = Pin(27, Pin.OUT, value=0)
         self.rst = Pin(33, Pin.OUT, value=1)
         self.retro = Pin(32, Pin.OUT, value=0)   # rétroéclairage
+        # Haut-parleur du M5Stack (GPIO25) : laissé « en l'air », il capte du bruit
+        # que l'ampli rend audible (grésillement). On le tient à 0 : silence.
+        self.haut_parleur = Pin(25, Pin.OUT, value=0)
         self._init()
         self.retro.value(1)
 
