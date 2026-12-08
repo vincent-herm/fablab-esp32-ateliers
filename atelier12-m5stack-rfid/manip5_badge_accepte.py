@@ -35,14 +35,16 @@ while True:
         if stat == rfid.OK:
             numero = ":".join("%02X" % b for b in uid[:4])
             if numero in BADGES_AUTORISES:
-                ecran.remplir(VERT)
-                ecran.texte_centre("ACCES OK", 90, BLANC, VERT, taille=4)
+                fond = VERT
+                ecran.remplir(fond)
+                ecran.texte_centre("ACCES OK", 90, BLANC, fond, taille=4)
                 print("Accepte :", numero)
             else:
-                ecran.remplir(ROUGE)
-                ecran.texte_centre("REFUSE", 90, BLANC, ROUGE, taille=4)
+                fond = ROUGE
+                ecran.remplir(fond)
+                ecran.texte_centre("REFUSE", 90, BLANC, fond, taille=4)
                 print("Refuse :", numero)
-            ecran.texte_centre(numero, 160, BLANC, NOIR, taille=2)
+            ecran.texte_centre(numero, 160, BLANC, fond, taille=2)
             sleep_ms(2000)               # le message reste 2 secondes
             attente()
     sleep_ms(200)

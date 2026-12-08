@@ -60,7 +60,9 @@ from ili9342 import NOIR, BLANC, GRIS, VERT, JAUNE, couleur
 from mfrc522_i2c import MFRC522_I2C
 
 ORANGE = couleur(255, 140, 0)
-CYCLE_MS = 50            # période FIXE du cycle GRAFCET (lecture de badge : ~38 ms)
+CYCLE_MS = 50            # période FIXE du cycle GRAFCET (lecture de badge : ~30 ms)
+DUREE_CHRONO = 7000      # étape 3 : temps normal, en ms
+DUREE_FIN = 3000         # étape 4 : « Dépêche-toi ! », en ms
 RATES_MAX = 2            # badge considéré retiré après 2 lectures ratées de suite
 
 ecran = ili9342.Ecran()
@@ -155,9 +157,9 @@ def dessiner_fond():
     # branche droite : 3 -> T3 -> 4 -> T4 -> 5
     trait_v(240, 51, 56)
     trait_v(240, 82, 94)
-    barre(240, 88, "7 s")
+    barre(240, 88, "%d s" % (DUREE_CHRONO // 1000))
     trait_v(240, 120, 132)
-    barre(240, 126, "3 s")
+    barre(240, 126, "%d s" % (DUREE_FIN // 1000))
     trait_v(240, 158, 198)
     # convergence ET (étape 1 par la divergence OU, étape 5) -> T5 -> étape 0
     trait_v(140, 90, 198)
@@ -225,8 +227,8 @@ def gerer_actions():
         score += 1
         publier("score", score)
     if g.etapes[3] or g.etapes[4]:            # chrono : secondes restantes
-        ecoule = g.tempo[3] if g.etapes[3] else 7000 + g.tempo[4]
-        restant = max(0, 10 - ecoule // 1000)
+        ecoule = g.tempo[3] if g.etapes[3] else DUREE_CHRONO + g.tempo[4]
+        restant = max(0, (DUREE_CHRONO + DUREE_FIN - ecoule) // 1000)
         publier("bas", ("%2d s" % restant, ORANGE if g.etapes[4] else BLANC))
     if g.rising[5]:
         publier("bas", ("Stop !", ORANGE))
@@ -252,8 +254,8 @@ def calculer_transitions():
     transitions[0] = g.fm[0]                  # ↑A
     transitions[1] = g.fm[1]                  # ↑badge (badge posé)
     transitions[2] = g.fd[1]                  # ↓badge (badge retiré)
-    transitions[3] = g.tempo[3] > 7000        # 7 s
-    transitions[4] = g.tempo[4] > 3000        # 3 s
+    transitions[3] = g.tempo[3] > DUREE_CHRONO   # 7 s
+    transitions[4] = g.tempo[4] > DUREE_FIN      # 3 s
     transitions[5] = not g.entrees[1]         # pas de badge posé
 
 
