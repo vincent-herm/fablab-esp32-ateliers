@@ -1,10 +1,10 @@
 # Threading — Exemple 2 : Température en continu + LED réactive
-# Fablab Ardèche — ESP32 dual core
+# Fablab Ardèche — ESP32, module _thread
 # -----------------------------------------------------------------------
-# Cœur 0 (principal) : lit la température du processeur toutes les 2s
-# Cœur 1 (thread)    : fait "respirer" la LED en PWM en continu
+# Programme principal : lit la température du processeur toutes les 2s
+# Tâche (thread)      : fait "respirer" la LED en PWM en continu
 #
-# Les deux tâches tournent en parallèle sans se gêner.
+# Les deux tâches alternent sans se gêner : chacune laisse la main pendant ses sleep.
 # La LED respire de façon fluide pendant que la température s'affiche.
 #
 # Rien à brancher — LED intégrée GPIO 2.
@@ -17,7 +17,7 @@ import esp32
 
 led = PWM(Pin(2), freq=1000)
 
-# --- Thread : LED qui respire en continu (cœur 1) ---
+# --- Tâche : LED qui respire en continu ---
 def respirer():
     """Fait monter et descendre la luminosité en boucle."""
     while True:
@@ -33,12 +33,12 @@ def respirer():
 # Lancer le thread
 _thread.start_new_thread(respirer, ())
 
-print("LED qui respire en arrière-plan (cœur 1)")
-print("Température du processeur en continu (cœur 0)")
+print("LED qui respire en arriere-plan (tache)")
+print("Temperature du processeur en continu (programme principal)")
 print("Ctrl+C pour arrêter")
 print()
 
-# --- Programme principal : lecture température (cœur 0) ---
+# --- Programme principal : lecture température ---
 while True:
     temp_f = esp32.raw_temperature()
     temp_c = (temp_f - 32) / 1.8

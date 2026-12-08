@@ -1,12 +1,13 @@
 # Threading — Exemple 4 : Tout en un (LED + température + web + bouton)
-# Fablab Ardèche — ESP32 dual core
+# Fablab Ardèche — ESP32, module _thread
 # -----------------------------------------------------------------------
-# On combine tout sur les 2 cœurs :
+# On combine tout dans deux tâches :
 #
-#   Cœur 1 (thread) : LED qui respire + mesure température en continu
-#   Cœur 0 (principal) : serveur web + comptage appuis bouton BOOT
+#   Tâche (thread)      : LED qui respire + mesure température en continu
+#   Programme principal : serveur web + comptage appuis bouton BOOT
 #
-# Chaque cœur fait DEUX choses à la fois grâce à des boucles non bloquantes.
+# Chaque tâche fait DEUX choses à la fois grâce à des boucles non bloquantes.
+# MicroPython fait avancer les deux tâches à tour de rôle (verrou GIL).
 #
 # Rien à brancher — LED intégrée GPIO 2 + bouton BOOT GPIO 0.
 # -----------------------------------------------------------------------
@@ -26,7 +27,7 @@ bouton = Pin(0, Pin.IN, Pin.PULL_UP)
 led    = PWM(Pin(2), freq=1000)
 led.duty(0)
 
-# --- Données partagées entre les 2 cœurs ---
+# --- Données partagées entre les 2 tâches ---
 import gc
 donnees = {
     "temperature": 0.0,
@@ -131,7 +132,7 @@ def page_html():
 </head>
 <body>
   <h1>ESP32 · DUAL CORE</h1>
-  <p class="sub">4 tâches en parallèle sur 2 cœurs</p>
+  <p class="sub">4 actions menées par 2 tâches</p>
   <div class="grid">
     <div class="card">
       <div class="label">Température</div>
@@ -168,7 +169,7 @@ s.settimeout(0.1)     # timeout 100ms → ne bloque pas le bouton
 
 print("Serveur web → http://192.168.4.1")
 print("Bouton BOOT = compteur d'appuis")
-print("LED respire + température en continu sur le cœur 1")
+print("LED respire + temperature en continu dans la tache")
 print()
 
 etat_precedent = 1

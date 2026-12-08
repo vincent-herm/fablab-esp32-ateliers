@@ -1,5 +1,5 @@
 # Threading — Exemple 3 : Serveur web + mesure en continu
-# Fablab Ardèche — ESP32 dual core
+# Fablab Ardèche — ESP32, module _thread
 # -----------------------------------------------------------------------
 # L'application la plus utile du threading sur ESP32 :
 #
@@ -9,7 +9,8 @@
 # Sans threading, le serveur web BLOQUE pendant qu'il attend une connexion
 # (accept() est bloquant). Impossible de mesurer quoi que ce soit en même temps.
 #
-# Avec threading, la mesure tourne en permanence sur l'autre cœur,
+# Avec threading, la mesure tourne en permanence dans une tâche à part
+# (elle avance pendant que le serveur attend un client),
 # et le serveur web lit simplement la dernière valeur mesurée.
 #
 # Rien à brancher — LED intégrée GPIO 2.
@@ -28,14 +29,14 @@ PASSWORD = "micropython"
 
 led = Pin(2, Pin.OUT)
 
-# --- Variable partagée entre les deux cœurs ---
+# --- Variable partagée entre les deux tâches ---
 # On utilise un dictionnaire pour partager les données de façon thread-safe
 donnees = {
     "temperature": 0.0,
     "nb_mesures": 0,
 }
 
-# --- Thread : mesure en continu sur le cœur 1 ---
+# --- Tâche : mesure en continu ---
 def mesurer():
     """Lit la température toutes les secondes et met à jour le dictionnaire."""
     while True:
@@ -98,13 +99,13 @@ def page_html():
 </html>"""
 
 
-# --- Serveur web sur le cœur 0 (principal) ---
+# --- Serveur web (programme principal) ---
 s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 s.bind(("", 80))
 s.listen(5)
 print("Serveur web démarré → http://192.168.4.1")
-print("La mesure tourne en continu sur le cœur 1")
+print("La mesure tourne en continu dans une tache a part")
 print()
 
 while True:
@@ -131,11 +132,11 @@ while True:
 #     La température n'est lue QUE quand un client se connecte.
 #
 #   Avec threading :
-#     La mesure tourne EN PERMANENCE sur le cœur 1 (1 mesure/seconde).
-#     Le serveur web tourne sur le cœur 0.
+#     La mesure tourne EN PERMANENCE dans sa tâche (1 mesure/seconde).
+#     Le serveur web attend ses clients dans le programme principal.
 #     Quand un client se connecte, il lit la DERNIÈRE valeur mesurée.
 #     → Donnée toujours fraîche, serveur toujours réactif.
 #
 # C'EST LA BASE DE TOUT SYSTÈME EMBARQUÉ SÉRIEUX :
-#   acquisition de données + interface utilisateur en parallèle.
+#   acquisition de données + interface utilisateur, chacune dans sa boucle.
 # -----------------------------------------------------------------------
