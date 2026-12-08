@@ -122,7 +122,11 @@ class MFRC522:
         while True:
             n = self._rreg(0x04)
             i -= 1
-            if ~((i != 0) and ~(n & 0x01) and ~(n & wait_irq)):
+            # Sortie : fin d'attente (i = 0), délai écoulé sans badge (bit timer 0x01),
+            # ou réponse reçue (wait_irq). Corrigé : l'original utilisait « ~ » au lieu
+            # de « not », ignorait le bit timer et attendait toujours 2000 lectures
+            # (invisible en SPI, mais 1,5 s par lecture en I2C).
+            if i == 0 or (n & 0x01) or (n & wait_irq):
                 break
 
         self._cflags(0x0D, 0x80)

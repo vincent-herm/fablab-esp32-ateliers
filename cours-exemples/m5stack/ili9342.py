@@ -33,6 +33,28 @@ GRIS = couleur(60, 60, 60)
 JAUNE = couleur(255, 210, 0)
 
 
+def _octets_inverses(c):
+    """framebuf range les couleurs octet faible en premier, l'écran l'inverse."""
+    return ((c & 0xFF) << 8) | (c >> 8)
+
+
+_tables = {}
+
+
+def _table_agrandissement(t):
+    """Pour chaque octet (8 pixels), les t octets où chaque pixel est répété t fois."""
+    if t not in _tables:
+        table = bytearray(256 * t)
+        for v in range(256):
+            bits = 0
+            for i in range(8):
+                if v & (0x80 >> i):
+                    bits |= ((1 << t) - 1) << ((7 - i) * t)
+            table[v * t:(v + 1) * t] = bits.to_bytes(t, "big")
+        _tables[t] = table
+    return _tables[t]
+
+
 class Ecran:
     def __init__(self):
         # Broches natives du bus SPI (VSPI) : 40 MHz possibles
@@ -88,18 +110,31 @@ class Ecran:
         self.rectangle(0, 0, LARGEUR, HAUTEUR, c)
 
     def texte(self, txt, x, y, c=BLANC, fond=NOIR, taille=1):
-        """Texte (sans accents) ; taille 1 = 8 pixels par lettre, 2 = 16, 3 = 24..."""
-        l, h = 8 * len(txt), 8
-        petit = bytearray(l * h // 8)
-        fb = framebuf.FrameBuffer(petit, l, h, framebuf.MONO_HLSB)
-        fb.text(txt, 0, 0, 1)
-        avant = bytes([c >> 8, c & 0xFF]) * taille
-        arriere = bytes([fond >> 8, fond & 0xFF]) * taille
-        self._zone(x, y, l * taille, h * taille)
-        for ly in range(h):
-            ligne = b"".join(avant if fb.pixel(lx, ly) else arriere for lx in range(l))
+        """Texte (sans accents) ; taille 1 = 8 pixels par lettre, 2 = 16, 3 = 24...
+
+        Rapide : le texte est dessiné en noir et blanc par framebuf, agrandi
+        octet par octet avec une table, puis colorié par framebuf (en C).
+        """
+        n = len(txt)
+        L = 8 * n * taille                       # largeur à l'écran, en pixels
+        petit = bytearray(n * 8)                 # texte en noir et blanc, 8 lignes
+        framebuf.FrameBuffer(petit, 8 * n, 8, framebuf.MONO_HLSB).text(txt, 0, 0, 1)
+        table = _table_agrandissement(taille)
+        mono = bytearray(n * taille)             # une ligne agrandie, en noir et blanc
+        src = framebuf.FrameBuffer(mono, L, 1, framebuf.MONO_HLSB)
+        rgb = bytearray(L * 2)                   # la même ligne, en couleurs
+        dst = framebuf.FrameBuffer(rgb, L, 1, framebuf.RGB565)
+        palette = framebuf.FrameBuffer(bytearray(4), 2, 1, framebuf.RGB565)
+        palette.pixel(0, 0, _octets_inverses(fond))   # bit 0 -> fond
+        palette.pixel(1, 0, _octets_inverses(c))      # bit 1 -> couleur du texte
+        self._zone(x, y, L, 8 * taille)
+        for ly in range(8):
+            for i in range(n):
+                o = petit[ly * n + i] * taille
+                mono[i * taille:(i + 1) * taille] = table[o:o + taille]
+            dst.blit(src, 0, 0, -1, palette)
             for _ in range(taille):
-                self.spi.write(ligne)
+                self.spi.write(rgb)
         self.cs.value(1)
 
     def texte_centre(self, txt, y, c=BLANC, fond=NOIR, taille=1, x0=0, largeur=LARGEUR):

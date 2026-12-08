@@ -27,8 +27,16 @@
 #   g.entrees[2] = bouton C (GPIO37, actif à 0)
 #
 # Un mauvais badge ne fait rien : la réceptivité de la transition reste fausse.
+#
+# DEUX TÂCHES (comme la manip 7) :
+#   - la boucle GRAFCET, au cycle FIXE de 50 ms, ne dessine rien : elle écrit
+#     l'état à afficher dans le dictionnaire « vue » avec publier() ;
+#   - la tâche d'affichage (_thread) dort sur un verrou, se réveille quand « vue »
+#     change, redessine ce qui a changé et se rendort. Le dessin ne retarde
+#     jamais le GRAFCET.
 # =============================================================================
 
+import _thread
 from machine import I2C, Pin
 from time import ticks_ms, ticks_diff, sleep_ms
 
@@ -41,12 +49,12 @@ from mfrc522_i2c import MFRC522_I2C
 BADGE_1 = "BC:38:C9:49"
 BADGE_2 = "54:FD:6B:D9"
 
-CYCLE_MS = 50          # période du cycle GRAFCET
-PRESENCE_MS = 600      # un badge reste « posé » s'il a été vu il y a moins de 600 ms
+CYCLE_MS = 50          # période FIXE du cycle GRAFCET (lecture de badge : ~30 ms)
+RATES_MAX = 2          # badge considéré retiré après 2 lectures ratées de suite
 
 # --- Matériel ---
 ecran = ili9342.Ecran()
-rfid = MFRC522_I2C(I2C(0, scl=Pin(22), sda=Pin(21), freq=100_000))
+rfid = MFRC522_I2C(I2C(0, scl=Pin(22), sda=Pin(21), freq=400_000))
 bouton_c = Pin(37, Pin.IN)
 haut_parleur = Pin(25, Pin.OUT, value=0)   # muet : un bip fait chuter la tension sur USB (brownout)
 
@@ -62,11 +70,31 @@ T = [
 ]
 transitions = [False] * len(T)
 
-vu_a = {BADGE_1: -10_000, BADGE_2: -10_000}   # dernier instant où chaque badge a été lu
+badge_pose = None      # numéro du badge actuellement posé (None : aucun)
+rates = 0
 dernier_badge = ""
 
+# État à afficher, écrit par la boucle GRAFCET, lu par la tâche d'affichage
+vue = {
+    "etapes": (True, False),
+    "message": ("Etape 0", "badge 1 ?", JAUNE, ""),   # ligne 1, ligne 2, couleur, dernier badge
+}
+a_dessiner = _thread.allocate_lock()   # libéré = « il y a du nouveau à dessiner »
+
+
+def publier(cle, valeur):
+    """Écrit une valeur à afficher et réveille la tâche d'affichage si elle a changé."""
+    if vue[cle] != valeur:
+        vue[cle] = valeur
+        if a_dessiner.locked():
+            a_dessiner.release()
+
+
+def message(ligne1, ligne2, c):
+    publier("message", (ligne1, ligne2, c, dernier_badge))
+
 # =============================================================================
-# DESSIN DU GRAFCET À L'ÉCRAN
+# TÂCHE D'AFFICHAGE
 # =============================================================================
 
 ORANGE = couleur(255, 140, 0)
@@ -103,24 +131,36 @@ def dessiner_etape(i, active):
     ecran.texte(str(i), X + L // 2 - 8, y + H // 2 - 8, NOIR if active else BLANC, fond, taille=2)
 
 
-def message(ligne1, ligne2, c):
+def dessiner_message(ligne1, ligne2, c, badge):
     ecran.rectangle(150, 40, 170, 150, NOIR)
     ecran.texte(ligne1, 150, 60, c, NOIR, taille=2)
     ecran.texte(ligne2, 150, 90, c, NOIR, taille=2)
-    if dernier_badge:
+    if badge:
         ecran.texte("dernier badge :", 150, 140, GRIS, NOIR)
-        ecran.texte(dernier_badge, 150, 156, BLANC, NOIR)
+        ecran.texte(badge, 150, 156, BLANC, NOIR)
+
+
+def tache_affichage():
+    """Dort jusqu'au prochain changement, redessine ce qui a changé. Sans fin."""
+    dessine = {"etapes": [None, None], "message": None}
+    while True:
+        a_dessiner.acquire()                  # bloque ici tant que rien ne change
+        etapes = vue["etapes"]
+        for i in range(2):
+            if etapes[i] != dessine["etapes"][i]:
+                dessiner_etape(i, etapes[i])
+                dessine["etapes"][i] = etapes[i]
+        if vue["message"] != dessine["message"]:
+            dessine["message"] = vue["message"]
+            dessiner_message(*dessine["message"])
 
 
 # =============================================================================
-# CYCLE GRAFCET
+# CYCLE GRAFCET (aucun dessin ici : on remplit seulement « vue »)
 # =============================================================================
 
 def gerer_actions():
-    # [C] étape active en couleur (redessinée seulement sur les fronts d'étape)
-    for i in range(2):
-        if g.rising[i] or g.falling[i]:
-            dessiner_etape(i, g.etapes[i])
+    publier("etapes", tuple(g.etapes))   # [C] étape active en couleur
     if g.rising[0]:
         message("Etape 0", "badge 1 ?", JAUNE)
     if g.rising[1]:
@@ -133,25 +173,25 @@ def gerer_actions():
 
 
 def affecter_sorties():
-    pass   # les sorties (écran, haut-parleur) sont pilotées dans gerer_actions()
+    pass   # la sortie (l'écran) est gérée par la tâche d'affichage
 
 
 def lire_entrees():
-    global dernier_badge
-    maintenant = ticks_ms()
-    stat, _ = rfid.request(rfid.REQIDL)
-    if stat == rfid.OK:
-        stat, uid = rfid.anticoll()
-        if stat == rfid.OK:
-            ident = ":".join("%02X" % b for b in uid[:4])
-            if ident != dernier_badge:
-                dernier_badge = ident
-                if ident not in vu_a:
-                    message("Etape %d" % (0 if g.etapes[0] else 1), "badge inconnu", ROUGE)
-            if ident in vu_a:
-                vu_a[ident] = maintenant
-    g.entrees[0] = ticks_diff(maintenant, vu_a[BADGE_1]) < PRESENCE_MS
-    g.entrees[1] = ticks_diff(maintenant, vu_a[BADGE_2]) < PRESENCE_MS
+    global dernier_badge, badge_pose, rates
+    numero = rfid.lire_badge()          # vu à chaque cycle tant qu'il est posé
+    if numero:
+        rates = 0
+        if numero != badge_pose:        # un badge vient d'être posé
+            badge_pose = numero
+            dernier_badge = numero
+            if numero not in (BADGE_1, BADGE_2):
+                message("Etape %d" % (0 if g.etapes[0] else 1), "badge inconnu", ROUGE)
+    else:
+        rates += 1
+        if rates >= RATES_MAX:          # anti-rebond : 2 lectures ratées = retiré
+            badge_pose = None
+    g.entrees[0] = badge_pose == BADGE_1
+    g.entrees[1] = badge_pose == BADGE_2
     g.entrees[2] = bouton_c.value() == 0
 
 
@@ -162,15 +202,18 @@ def calculer_transitions():
 
 
 # =============================================================================
-# BOUCLE PRINCIPALE (cycle normalisé)
+# DÉMARRAGE ET BOUCLE PRINCIPALE (cycle normalisé, période fixe)
 # =============================================================================
 
-dessiner_fond()
-dessiner_etape(1, False)
+dessiner_fond()                           # une fois, avant de lancer les deux tâches
+_thread.start_new_thread(tache_affichage, ())
 print("GRAFCET RFID pret - badge 1 :", BADGE_1, "- badge 2 :", BADGE_2)
+
+debordements = 0
 prochain = ticks_ms()
 
 while True:
+    debut = ticks_ms()
     if g.fm[2]:                           # bouton C : réinitialisation (Règle 6)
         g.reinitialiser()
         print("Reinitialisation")
@@ -186,9 +229,12 @@ while True:
     if g.rising[0] or g.rising[1]:
         print("Etape active :", 0 if g.etapes[0] else 1)
 
-    prochain += CYCLE_MS                  # synchronisation du cycle
+    # Contrôle du déterminisme : le cycle doit tenir dans CYCLE_MS
+    prochain += CYCLE_MS
     attente = ticks_diff(prochain, ticks_ms())
     if attente > 0:
         sleep_ms(attente)
     else:
-        prochain = ticks_ms()             # cycle trop long : on se recale
+        debordements += 1
+        print("DEBORDEMENT : cycle de", ticks_diff(ticks_ms(), debut), "ms - total", debordements)
+        prochain = ticks_ms()
