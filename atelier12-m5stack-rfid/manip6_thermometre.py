@@ -48,7 +48,11 @@ while True:
     mini = t if mini is None else min(mini, t)
     maxi = t if maxi is None else max(maxi, t)
     couleur = BLEU if t < 18 else (ROUGE if t > 26 else JAUNE)
-    ecran.texte_centre("  {:.1f} C  ".format(t), 90, couleur, NOIR, taille=6)
-    ecran.texte_centre("  min {:.1f}   max {:.1f}  ".format(mini, maxi), 190, BLANC, NOIR, taille=2)
+    # L'écran fait 320 pixels de large : en taille 5, une lettre fait 40 pixels,
+    # donc 8 lettres au plus. Un texte trop long déborde et met l'écran en désordre.
+    # Longueur fixe (7 lettres) : le nouveau texte efface exactement l'ancien.
+    ecran.texte_centre("{:5.1f} C".format(t), 90, couleur, NOIR, taille=5)
+    # En taille 2, une lettre fait 16 pixels : 20 lettres au plus (ici 18).
+    ecran.texte_centre("min{:5.1f}  max{:5.1f}".format(mini, maxi), 190, BLANC, NOIR, taille=2)
     print("{:.2f} C".format(t))
     sleep_ms(PERIODE_MS - 750)
