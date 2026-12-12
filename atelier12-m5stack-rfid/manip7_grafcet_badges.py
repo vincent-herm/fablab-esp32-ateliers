@@ -1,5 +1,5 @@
 # =============================================================================
-# Atelier 12 — M5Stack et badges RFID — Manip 6 : un GRAFCET piloté par deux badges
+# Atelier 12 — M5Stack et badges RFID — Manip 7 : un GRAFCET piloté par deux badges
 # =============================================================================
 # Fablab Ardèche — MicroPython
 #
@@ -31,7 +31,7 @@
 # L'écran est dessiné dans la boucle, seulement quand une étape change.
 # Ce cycle-là dure alors environ 110 ms au lieu de 50 : sans importance ici,
 # car ce GRAFCET n'a aucune temporisation. Avec des temporisations, le dessin
-# doit tourner à part : c'est ce que fait la manip 7.
+# doit tourner à part : c'est ce que fait la manip 8.
 # =============================================================================
 
 from machine import I2C, Pin

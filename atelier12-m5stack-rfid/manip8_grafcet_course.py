@@ -1,5 +1,5 @@
 # =============================================================================
-# Atelier 12 — M5Stack et badges RFID — Manip 7 : GRAFCET à 6 étapes
+# Atelier 12 — M5Stack et badges RFID — Manip 8 : GRAFCET à 6 étapes
 #              « Course contre la montre » : passe un badge le plus de fois
 #              possible en 10 secondes
 # =============================================================================
