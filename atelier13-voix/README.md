@@ -4,13 +4,12 @@ Carte **ESP32 Audio Kit V2.2** (AI-Thinker) : ESP32 + puce audio **AC101** + mic
 
 Groupe de **4 personnes maximum, en binômes** (une carte et un casque par binôme).
 
-Le pilote `son.py` doit être téléversé sur la carte avant les manips (Thonny : Affichage → Fichiers, clic droit → Téléverser vers /).
+L'animateur installe MicroPython 1.29 **SPIRAM** (`audio-kit/basculer.sh micropython`). Le participant télécharge lui-même `son.py` et les manips depuis la page du site, et les téléverse avec Thonny (Affichage → Fichiers, clic droit → Téléverser vers /). La démo en C vient **à la fin**, sur une deuxième carte.
 
 ## Déroulé
 
 | Durée | Étape | Fichier |
 |---|---|---|
-| 10 min | Démo : modificateur de voix en temps réel, réglé depuis un téléphone | carte en C (animateur) |
 | 10 min | Du micro au casque : échantillonnage, puce audio, bus I2C et I2S | |
 | 10 min | Vérifier la carte | `manip01_verifier_carte.py` |
 | 10 min | Premier son : un La à 440 Hz | `manip02_premier_son.py` |
@@ -19,7 +18,7 @@ Le pilote `son.py` doit être téléversé sur la carte avant les manips (Thonny
 | 15 min | Voix de chipmunk et voix de géant | `manip05_chipmunk_geant.py` |
 | 10 min | Sa voix à l'envers | `manip06_envers.py` |
 | 15 min | Ajouter un écho | `manip07_echo.py` |
-| 10 min | Pourquoi le C pour le temps réel : retour au modificateur, hauteur et timbre réglés séparément | carte en C (animateur) |
+| 20 min | Démo de l'animateur : modificateur de voix en temps réel réglé depuis un téléphone, puis pourquoi le C (hauteur et timbre réglés séparément) | carte en C (animateur) |
 
 ## À savoir
 
