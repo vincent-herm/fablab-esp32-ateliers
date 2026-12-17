@@ -1,7 +1,7 @@
 # Waveshare ESP32-S3-Touch-LCD-4
 
 Pilotes MicroPython pour l'écran tactile 4″ (480 × 480) de Waveshare.
-Fiche complète : https://opentek.fr/doc/composants/waveshare-touch-lcd-4/
+Fiche complète : https://fablab.opentek.fr/doc/composants/waveshare-touch-lcd-4/
 
 **Statut : écrits d'après la documentation officielle, non testés sur la carte.**
 Ils conviennent aux versions V1 à V3. La V4 n'a plus de TCA9554.
